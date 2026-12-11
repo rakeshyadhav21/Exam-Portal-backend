@@ -12,7 +12,11 @@ export const listExams=asyncHandler(async(req,res)=>{
  const {page,limit,skip}=pagination(req.query),filter={};
  if(req.user.role==='admin'){if(req.query.status)filter.status=req.query.status;}
  else if(req.user.role==='examiner'){filter.createdBy=req.user._id;if(req.query.status)filter.status=req.query.status;}
- else {filter.$and=[{$or:[{status:'published'},{status:'scheduled'}]},{$or:[{assignedCandidates:req.user._id},{institution:req.user.institution,institution:{$ne:null}}]}];}
+ else {
+  const access=[{assignedCandidates:req.user._id}];
+  if(req.user.institution)access.push({institution:req.user.institution});
+  filter.$and=[{$or:[{status:'published'},{status:'scheduled'}]},{$or:access}];
+ }
  const [items,total]=await Promise.all([Exam.find(filter).sort({createdAt:-1}).skip(skip).limit(limit).populate('createdBy','name email'),Exam.countDocuments(filter)]);
  res.json({success:true,data:{exams:items.map(e=>({...e.toObject(),id:e.id,candidateCount:e.assignedCandidates.length,questionCount:e.questionIds.length})),pagination:pageInfo(total,page,limit)}});
 });
