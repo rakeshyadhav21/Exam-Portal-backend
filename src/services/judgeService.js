@@ -14,6 +14,7 @@ export async function executeCode({language,sourceCode,stdin='',expectedOutput,t
  if(!created.token)throw new ApiError(502,'Execution provider did not return a token','JUDGE_INVALID_RESPONSE');
  let result;
  for(let i=0;i<env.JUDGE0_MAX_POLL_ATTEMPTS;i++){await new Promise(r=>setTimeout(r,env.JUDGE0_POLL_INTERVAL_MS));result=await call(`submissions/${encodeURIComponent(created.token)}?base64_encoded=false&fields=stdout,stderr,compile_output,message,status,time,memory`);if(result.status?.id>=3)break;}
- return {token:created.token,status:statusMap[result?.status?.id]||'queued',statusDescription:result?.status?.description||'In Queue',stdout:result?.stdout||'',stderr:result?.stderr||result?.compile_output||'',compileOutput:result?.compile_output||'',time:result?.time?Number(result.time):null,memory:result?.memory?Number(result.memory):null};
+ if(!result||result.status?.id<3)throw new ApiError(504,'Timed out waiting for the code execution provider','JUDGE_TIMEOUT');
+ return {token:created.token,status:statusMap[result.status.id]||'internal_error',statusDescription:result.status.description||'Completed',stdout:result.stdout||'',stderr:result.stderr||result.compile_output||'',compileOutput:result.compile_output||'',time:result.time?Number(result.time):null,memory:result.memory?Number(result.memory):null};
 }
 export const supportedLanguages=Object.keys(languageIds);
