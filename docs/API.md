@@ -1,13 +1,13 @@
 # REST API reference
 
-Base URL: `/api/v1`. Most endpoints require `Authorization: Bearer <accessToken>` and return JSON `{ success, data }`.
+Base URL: `/api/v1`. Most routes require `Authorization: Bearer <accessToken>`; JSON responses use `{ success, data }`.
 
 ## Authentication
-- `POST /auth/register` — `{name,email,password,role}`; only `student` or `examiner`. Admin is never self-assignable.
-- `POST /auth/login` — `{email,password,rememberMe?}`; returns `accessToken` and sets the HttpOnly `exam_refresh` cookie.
-- `POST /auth/refresh` rotates the refresh cookie and returns a fresh access token.
-- `POST /auth/logout` (Bearer token); `GET /auth/me`.
-- `POST /auth/forgot-password` — `{email}`; generic response prevents account enumeration.
+- `POST /auth/register` — `{name,email,password,role}`; role is student or examiner only.
+- `POST /auth/login` — `{email,password,rememberMe?}`; returns access token and sets HttpOnly refresh cookie.
+- `POST /auth/refresh` rotates the refresh cookie; `POST /auth/logout` revokes sessions.
+- `GET /auth/me`; `PATCH /auth/me` updates name, phone, avatar and theme/timezone preferences.
+- `POST /auth/forgot-password` — generic response whether or not an account exists; SMTP is optional.
 - `POST /auth/reset-password` — `{token,password}`.
 
 ## Exams and questions
@@ -29,10 +29,10 @@ Base URL: `/api/v1`. Most endpoints require `Authorization: Bearer <accessToken>
 - `POST /code/run` with `{language,sourceCode|code,stdin|input,attemptId?,questionId?}`.
 - `POST /code/submit` with `{language,sourceCode|code,attemptId,questionId}`; optional `Idempotency-Key`.
 - `GET /submissions/:id`; `GET /submissions/:id/results`.
-- Requires configured Judge0. The API never executes untrusted code in the Express process. Hidden test-case inputs and outputs are not returned to candidates.
+- Requires configured Judge0. The Express API never executes untrusted code itself. Hidden test-case inputs and expected outputs are never returned to candidates.
 
-## Admin
-- Users: `GET /users`, `GET /users/:id`, `PUT /users/:id`, `PATCH /users/:id/status`, `POST /users/import`.
+## Administration
+- Users: `GET /users`, `POST /users`, `GET /users/:id`, `PUT /users/:id`, `PATCH /users/:id/status`, `POST /users/import`.
 - Institutions: `GET|POST /admin/institutions`, `PATCH /admin/institutions/:id`.
 - Groups: `GET|POST /admin/groups`, `PATCH /admin/groups/:id`, `POST /admin/groups/:id/members`, `DELETE /admin/groups/:id/members/:userId`.
 - Settings/audit: `GET|PUT /admin/settings`, `GET /admin/audit-logs`, `GET /admin/health`, `PUT /admin/languages`.
@@ -40,8 +40,8 @@ Base URL: `/api/v1`. Most endpoints require `Authorization: Bearer <accessToken>
 - Notifications: `GET /notifications`, `PATCH /notifications/:id/read`, `POST /notifications/read-all`.
 
 ## Result visibility
-- `immediate`: candidate results appear after submission.
-- `scheduled`: results appear after the configured exam end time.
-- `manual`: results remain private until an examiner/admin calls `POST /exams/:id/release-results`.
+- `immediate`: result visible when the attempt is submitted.
+- `scheduled`: result visible after the configured exam end time.
+- `manual`: results remain hidden until examiner/admin calls `POST /exams/:id/release-results`.
 
-Server time enforces exam start/end and the attempt timer. Client-side monitoring signals support review but do not prove misconduct.
+Server time enforces exam start/end and attempt deadlines. Monitoring signals support review but do not independently prove misconduct.
