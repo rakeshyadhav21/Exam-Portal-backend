@@ -1,3 +1,5 @@
+import bcrypt from 'bcryptjs';
+import {env} from '../config/env.js';
 import User from '../models/User.js';
 import {asyncHandler} from '../utils/asyncHandler.js';
 import {notFound,ApiError} from '../utils/apiError.js';
@@ -6,7 +8,7 @@ import {audit} from '../utils/audit.js';
 export const listUsers=asyncHandler(async(req,res)=>{
  const {page,limit,skip}=pagination(req.query),f={};
  if(req.query.role)f.role=req.query.role;if(req.query.status==='active')f.isActive=true;if(req.query.status==='inactive')f.isActive=false;
- if(req.query.q)f.$or=[{name:new RegExp(String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')},{email:new RegExp(String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')}];
+ if(req.query.q){const q=String(req.query.q).slice(0,100).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');f.$or=[{name:new RegExp(q,'i')},{email:new RegExp(q,'i')}];}
  const [users,total]=await Promise.all([User.find(f).sort({createdAt:-1}).skip(skip).limit(limit),User.countDocuments(f)]);
  res.json({success:true,data:{users:users.map(u=>u.toSafeJSON()),pagination:pageInfo(total,page,limit)}});
 });
@@ -24,6 +26,9 @@ export const setUserStatus=asyncHandler(async(req,res)=>{
 });
 export const importUsers=asyncHandler(async(req,res)=>{
  const rows=req.body.users;if(!Array.isArray(rows)||!rows.length||rows.length>500)throw new ApiError(400,'Provide between 1 and 500 users');
- const created=await User.insertMany(rows.map(u=>({name:u.name,email:String(u.email).toLowerCase(),password:u.password,role:['student','examiner'].includes(u.role)?u.role:'student',candidateId:u.candidateId||''})),{ordered:false});
- res.status(201).json({success:true,data:{imported:created.length}});
+ const hashed=await Promise.all(rows.map(async u=>{
+  if(!u.name||!u.email||typeof u.password!=='string'||u.password.length<8)throw new ApiError(400,'Each user needs a name, valid email and password of at least 8 characters');
+  return {name:u.name,email:String(u.email).toLowerCase(),password:await bcrypt.hash(u.password,env.BCRYPT_ROUNDS),role:['student','examiner'].includes(u.role)?u.role:'student',candidateId:u.candidateId||''};
+ }));
+ const created=await User.insertMany(hashed,{ordered:false});res.status(201).json({success:true,data:{imported:created.length}});
 });
