@@ -13,6 +13,7 @@ const examSchema = new mongoose.Schema({
   attemptLimit: { type: Number, default: 1, min: 1, max: 10 },
   mode: { type: String, enum: ['standard', 'practice', 'contest'], default: 'standard' },
   resultRelease: { type: String, enum: ['manual', 'immediate', 'scheduled'], default: 'manual' },
+  resultsPublished: { type: Boolean, default: false },
   startAt: Date, endAt: Date,
   autoSubmit: { type: Boolean, default: true }, negativeMarking: { type: Boolean, default: false }, shuffleQuestions: { type: Boolean, default: false }, allowLateEntry: { type: Boolean, default: false },
   sections: [sectionSchema],
