@@ -17,6 +17,11 @@ function hideUnreleasedResults(data,exam,user){
  for(const answer of data.answers||[]){delete answer.marksAwarded;delete answer.feedback;delete answer.isCorrect;}
  return data;
 }
+function optionIndex(question,value){
+ const numeric=Number(value);
+ if(Number.isInteger(numeric)&&numeric>=0&&numeric<question.options.length)return numeric;
+ return question.options.findIndex(option=>String(option._id)===String(value));
+}
 export const getAttempt=asyncHandler(async(req,res)=>{
  const a=await Attempt.findById(req.params.id).populate('exam').populate('answers.question','title type marks');
  if(!a)throw notFound('Attempt not found');ensureAttemptAccess(a,req.user);
@@ -41,7 +46,7 @@ export const saveAnswer=asyncHandler(async(req,res)=>{
 export const submitAttempt=asyncHandler(async(req,res)=>{
  const a=await Attempt.findById(req.params.id);if(!a)throw notFound('Attempt not found');if(String(a.candidate)!==String(req.user._id))throw forbidden();
  if(['submitted','evaluating','evaluated'].includes(a.status)){
-  const e=await Exam.findById(a.exam);const data={attemptId:a.id,status:a.status,submittedAt:a.submittedAt};
+  const e=await Exam.findById(a.exam),data={attemptId:a.id,status:a.status,submittedAt:a.submittedAt};
   if(areResultsVisible(e)){data.score=a.score;data.maxScore=a.maxScore;data.percentage=a.percentage;data.passed=a.passed;}
   return res.json({success:true,data});
  }
@@ -49,7 +54,10 @@ export const submitAttempt=asyncHandler(async(req,res)=>{
  for(const q of qs){
   const ans=a.answers.find(x=>String(x.question)===String(q._id));if(!ans)continue;
   if(['single','multiple'].includes(q.type)){
-   const given=(Array.isArray(ans.response)?ans.response:[ans.response]).map(Number).sort((x,y)=>x-y),correct=q.correctOptions.map(Number).sort((x,y)=>x-y),ok=given.length===correct.length&&given.every((v,i)=>v===correct[i]);
+   const raw=Array.isArray(ans.response)?ans.response:[ans.response];
+   const given=raw.map(value=>optionIndex(q,value)).sort((x,y)=>x-y);
+   const correct=q.correctOptions.map(value=>optionIndex(q,value)).sort((x,y)=>x-y);
+   const ok=given.length===correct.length&&given.every((v,i)=>v>=0&&v===correct[i]);
    ans.isCorrect=ok;ans.marksAwarded=ok?q.marks:(e.negativeMarking?-q.negativeMarks:0);
   }
  }
