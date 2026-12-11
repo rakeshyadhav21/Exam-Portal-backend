@@ -8,9 +8,14 @@ import {audit} from '../utils/audit.js';
 export const listUsers=asyncHandler(async(req,res)=>{
  const {page,limit,skip}=pagination(req.query),f={};
  if(req.query.role)f.role=req.query.role;if(req.query.status==='active')f.isActive=true;if(req.query.status==='inactive')f.isActive=false;
- if(req.query.q){const q=String(req.query.q).slice(0,100).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');f.$or=[{name:new RegExp(q,'i')},{email:new RegExp(q,'i')}];}
+ if(req.query.q){const q=String(req.query.q).slice(0,100).replace(/[.*+?^\${}()|[\]\\]/g,'\\$&');f.$or=[{name:new RegExp(q,'i')},{email:new RegExp(q,'i')}];}
  const [users,total]=await Promise.all([User.find(f).sort({createdAt:-1}).skip(skip).limit(limit),User.countDocuments(f)]);
  res.json({success:true,data:{users:users.map(u=>u.toSafeJSON()),pagination:pageInfo(total,page,limit)}});
+});
+export const createUser=asyncHandler(async(req,res)=>{
+ const role=req.body.role||'student';if(!['student','examiner'].includes(role))throw new ApiError(400,'Admin-created accounts must be student or examiner');
+ const user=await User.create({name:req.body.name,email:req.body.email,password:req.body.password,role,institution:req.body.institution||null,candidateId:req.body.candidateId||''});
+ await audit(req,'USER_CREATED',user.id,{role});res.status(201).json({success:true,data:user.toSafeJSON()});
 });
 export const getUser=asyncHandler(async(req,res)=>{const u=await User.findById(req.params.id);if(!u)throw notFound('User not found');res.json({success:true,data:u.toSafeJSON()});});
 export const updateUser=asyncHandler(async(req,res)=>{
