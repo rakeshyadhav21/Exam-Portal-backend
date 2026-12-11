@@ -9,7 +9,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",
-    "check": "node --check src/server.js"
+    "check": "find src -type f -name '*.js' -exec node --check {} \\;"
   },
   "engines": { "node": ">=20.0.0" },
   "dependencies": {
