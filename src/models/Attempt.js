@@ -5,11 +5,10 @@ const attemptSchema = new mongoose.Schema({
   candidate: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   status: { type: String, enum: ['created', 'in_progress', 'submitted', 'evaluating', 'evaluated', 'expired'], default: 'created', index: true },
   startedAt: Date, submittedAt: Date, expiresAt: Date, durationSeconds: Number,
-  answers: [answerSchema],
-  score: Number, maxScore: Number, percentage: Number, passed: Boolean,
-  submitKey: String, ipAddress: String, userAgent: String,
-  lastActivityAt: Date, flags: [String],
+  answers: [answerSchema], score: Number, maxScore: Number, percentage: Number, passed: Boolean,
+  submitKey: String, ipAddress: String, userAgent: String, lastActivityAt: Date, flags: [String],
 }, { timestamps: true });
 attemptSchema.index({ exam: 1, candidate: 1, createdAt: -1 });
 attemptSchema.index({ candidate: 1, status: 1 });
+attemptSchema.index({ status: 1, expiresAt: 1 });
 export default mongoose.model('Attempt', attemptSchema);
