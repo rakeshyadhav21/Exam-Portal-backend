@@ -1,0 +1,20 @@
+import Attempt from '../models/Attempt.js';
+import Exam from '../models/Exam.js';
+import Question from '../models/Question.js';
+import {asyncHandler} from '../utils/asyncHandler.js';
+import {ApiError,notFound,forbidden} from '../utils/apiError.js';
+import {audit} from '../utils/audit.js';
+export const gradeAnswer=asyncHandler(async(req,res)=>{
+ const a=await Attempt.findById(req.params.id);if(!a)throw notFound('Attempt not found');
+ const e=await Exam.findById(a.exam);if(!e)throw notFound('Exam not found');
+ if(req.user.role!=='admin'&&String(e.createdBy)!==String(req.user._id))throw forbidden();
+ if(!['submitted','evaluating','evaluated'].includes(a.status))throw new ApiError(409,'Only submitted attempts can be graded');
+ const q=await Question.findById(req.body.questionId);if(!q||q.type!=='descriptive'||!e.questionIds.some(id=>String(id)===String(q._id)))throw new ApiError(400,'Question is not a descriptive question in this exam');
+ const answer=a.answers.find(x=>String(x.question)===String(q._id));if(!answer||answer.response===undefined||answer.response===null||answer.response==='')throw new ApiError(400,'Candidate has not submitted an answer for this question');
+ const marks=Number(req.body.marks);if(!Number.isFinite(marks)||marks<0||marks>q.marks)throw new ApiError(400,`Marks must be between 0 and ${q.marks}`);
+ answer.marksAwarded=marks;answer.feedback=String(req.body.feedback||'').slice(0,5000);answer.gradedBy=req.user._id;answer.gradedAt=new Date();
+ const questions=await Question.find({_id:{$in:e.questionIds}}),descriptive=questions.filter(x=>x.type==='descriptive');
+ const pending=descriptive.some(x=>{const ans=a.answers.find(y=>String(y.question)===String(x._id));return ans&&ans.response!==undefined&&ans.response!==null&&ans.response!==''&&(ans.marksAwarded===undefined||ans.marksAwarded===null);});
+ const score=a.answers.reduce((n,x)=>n+(Number(x.marksAwarded)||0),0);a.score=score;a.percentage=e.totalMarks?Math.max(0,score)/e.totalMarks*100:0;a.passed=score>=e.passMarks;a.status=pending?'evaluating':'evaluated';await a.save();
+ await audit(req,'ANSWER_GRADED',a.id,{questionId:q.id,marks});res.json({success:true,data:{attemptId:a.id,questionId:q.id,marks,feedback:answer.feedback,score:a.score,status:a.status}});
+});
