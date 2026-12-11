@@ -1,6 +1,6 @@
 import {Router} from 'express';
 import {z} from 'zod';
-import {register,login,logout,refresh,me,forgotPassword,reset} from '../controllers/authController.js';
+import {register,login,logout,refresh,me,updateMe,forgotPassword,reset} from '../controllers/authController.js';
 import {protect} from '../middleware/auth.js';
 import {validate} from '../middleware/validate.js';
 import {authLimiter} from './limiters.js';
@@ -8,6 +8,7 @@ const r=Router(),body=shape=>z.object({body:z.object(shape),params:z.object({}),
 r.post('/register',authLimiter,validate(body({name:z.string().trim().min(2).max(100),email:z.string().email().max(254),password:z.string().min(8).max(128),role:z.enum(['student','examiner']).default('student')})),register);
 r.post('/login',authLimiter,validate(body({email:z.string().email(),password:z.string().min(1).max(128),rememberMe:z.boolean().optional()})),login);
 r.post('/refresh',authLimiter,refresh);r.post('/logout',protect,logout);r.get('/me',protect,me);
+r.patch('/me',protect,validate(body({name:z.string().trim().min(2).max(100).optional(),phone:z.string().max(40).optional(),avatar:z.string().max(1000).optional(),preferences:z.object({theme:z.enum(['light','dark','system']).optional(),timezone:z.string().max(100).optional()}).optional()})),updateMe);
 r.post('/forgot-password',authLimiter,validate(body({email:z.string().email()})),forgotPassword);
 r.post('/reset-password',authLimiter,validate(body({token:z.string().min(32),password:z.string().min(8).max(128)})),reset);
 export default r;
