@@ -66,8 +66,11 @@ export const getMonitoring=asyncHandler(async(req,res)=>{const e=await Exam.find
 export const getGradingQueue=asyncHandler(async(req,res)=>{
  const e=await Exam.findById(req.params.id);if(!e)throw notFound('Exam not found');if(!canManage(e,req.user))throw forbidden();
  const attempts=await Attempt.find({exam:e._id,status:{$in:['submitted','evaluating']}}).populate('candidate','name email candidateId');
- const questions=await Question.find({_id:{$in:e.questionIds,type:'descriptive'}});
- const entries=[];
+ const questions=await Question.find({_id:{$in:e.questionIds,type:'descriptive'}}),entries=[];
  for(const a of attempts)for(const q of questions){const answer=a.answers.find(x=>String(x.question)===String(q._id));if(answer&&answer.response!==undefined&&(answer.marksAwarded===undefined||answer.marksAwarded===null))entries.push({attemptId:a.id,questionId:q.id,candidate:a.candidate,question:q.title,statement:q.statement,answer:answer.response,maxMarks:q.marks});}
  res.json({success:true,data:entries});
+});
+export const releaseResults=asyncHandler(async(req,res)=>{
+ const e=await Exam.findById(req.params.id);if(!e)throw notFound('Exam not found');if(!canManage(e,req.user))throw forbidden();
+ e.resultsPublished=true;await e.save();await audit(req,'EXAM_RESULTS_RELEASED',e.id);res.json({success:true,data:{examId:e.id,resultsPublished:true}});
 });
