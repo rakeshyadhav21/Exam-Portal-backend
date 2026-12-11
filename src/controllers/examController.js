@@ -6,6 +6,7 @@ import {asyncHandler} from '../utils/asyncHandler.js';
 import {ApiError,notFound,forbidden} from '../utils/apiError.js';
 import {pagination,pageInfo} from '../utils/pagination.js';
 import {audit} from '../utils/audit.js';
+import {notifyUsers} from '../services/notificationService.js';
 const canManage=(exam,user)=>user.role==='admin'||String(exam.createdBy)===String(user._id);
 const assigned=(exam,user)=>exam.assignedCandidates.some(x=>String(x)===String(user._id))||(exam.institution&&String(exam.institution)===String(user.institution));
 export const listExams=asyncHandler(async(req,res)=>{
@@ -40,7 +41,9 @@ export const publishExam=asyncHandler(async(req,res)=>{
 export const assignCandidates=asyncHandler(async(req,res)=>{
  const e=await Exam.findById(req.params.id);if(!e)throw notFound('Exam not found');if(!canManage(e,req.user))throw forbidden();const ids=req.body.candidateIds||[];if(!ids.length)throw new ApiError(400,'Select candidates');
  const f={_id:{$in:ids},role:'student',isActive:true};if(e.institution)f.institution=e.institution;const users=await User.find(f);if(users.length!==ids.length)throw new ApiError(400,'One or more candidates are invalid or outside the institution');
- e.assignedCandidates=[...new Set([...e.assignedCandidates.map(String),...ids.map(String)])];await e.save();res.json({success:true,data:{examId:e.id,assignedCount:ids.length}});
+ e.assignedCandidates=[...new Set([...e.assignedCandidates.map(String),...ids.map(String)])];await e.save();
+ await notifyUsers(ids,{title:'New exam assigned',message:`${e.title} has been assigned to you.`,type:'info',link:'/student/exams'});
+ res.json({success:true,data:{examId:e.id,assignedCount:ids.length}});
 });
 export const startAttempt=asyncHandler(async(req,res)=>{
  const e=await Exam.findById(req.params.id);if(!e||!['published','scheduled'].includes(e.status))throw notFound('Published exam not found');if(!assigned(e,req.user))throw forbidden('Exam is not assigned to you');
@@ -58,4 +61,7 @@ export const getGradingQueue=asyncHandler(async(req,res)=>{
  for(const a of attempts)for(const q of questions){const answer=a.answers.find(x=>String(x.question)===String(q._id));if(answer&&answer.response!==undefined&&(answer.marksAwarded===undefined||answer.marksAwarded===null))entries.push({attemptId:a.id,questionId:q.id,candidate:a.candidate,question:q.title,statement:q.statement,answer:answer.response,maxMarks:q.marks});}
  res.json({success:true,data:entries});
 });
-export const releaseResults=asyncHandler(async(req,res)=>{const e=await Exam.findById(req.params.id);if(!e)throw notFound('Exam not found');if(!canManage(e,req.user))throw forbidden();e.resultsPublished=true;await e.save();await audit(req,'EXAM_RESULTS_RELEASED',e.id);res.json({success:true,data:{examId:e.id,resultsPublished:true}});});
+export const releaseResults=asyncHandler(async(req,res)=>{const e=await Exam.findById(req.params.id);if(!e)throw notFound('Exam not found');if(!canManage(e,req.user))throw forbidden();e.resultsPublished=true;await e.save();
+ const candidates=await Attempt.distinct('candidate',{exam:e._id,status:{$in:['submitted','evaluating','evaluated','expired']}});
+ await notifyUsers(candidates,{title:'Exam results are available',message:`Results for ${e.title} have been released.`,type:'success',link:'/student/history'});
+ await audit(req,'EXAM_RESULTS_RELEASED',e.id);res.json({success:true,data:{examId:e.id,resultsPublished:true}});});
