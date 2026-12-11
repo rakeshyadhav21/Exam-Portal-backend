@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-const answerSchema = new mongoose.Schema({ question: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', required: true }, response: mongoose.Schema.Types.Mixed, version: { type: Number, default: 0 }, savedAt: Date, marksAwarded: Number, feedback: String, isCorrect: Boolean }, { _id: false });
+const answerSchema = new mongoose.Schema({ question: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', required: true }, response: mongoose.Schema.Types.Mixed, version: { type: Number, default: 0 }, savedAt: Date, marksAwarded: Number, feedback: String, isCorrect: Boolean, gradedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, gradedAt: Date }, { _id: false });
 const attemptSchema = new mongoose.Schema({
   exam: { type: mongoose.Schema.Types.ObjectId, ref: 'Exam', required: true, index: true },
   candidate: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
