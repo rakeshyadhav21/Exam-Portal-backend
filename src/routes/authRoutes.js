@@ -1,0 +1,13 @@
+import {Router} from 'express';
+import {z} from 'zod';
+import {register,login,logout,refresh,me,forgotPassword,reset} from '../controllers/authController.js';
+import {protect} from '../middleware/auth.js';
+import {validate} from '../middleware/validate.js';
+import {authLimiter} from './limiters.js';
+const r=Router(),body=shape=>z.object({body:z.object(shape),params:z.object({}),query:z.object({})});
+r.post('/register',authLimiter,validate(body({name:z.string().trim().min(2).max(100),email:z.string().email().max(254),password:z.string().min(8).max(128),role:z.enum(['student','examiner']).default('student')})),register);
+r.post('/login',authLimiter,validate(body({email:z.string().email(),password:z.string().min(1).max(128),rememberMe:z.boolean().optional()})),login);
+r.post('/refresh',authLimiter,refresh);r.post('/logout',protect,logout);r.get('/me',protect,me);
+r.post('/forgot-password',authLimiter,validate(body({email:z.string().email()})),forgotPassword);
+r.post('/reset-password',authLimiter,validate(body({token:z.string().min(32),password:z.string().min(8).max(128)})),reset);
+export default r;
